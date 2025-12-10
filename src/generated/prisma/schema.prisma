@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  // ============ INFORMAÇÕES BÁSICAS ============
+  id        Int      @id @default(autoincrement())
+  name      String
+  sobrenome String
+  email     String   @unique
+  cpf       String   @unique
+  nascimento DateTime
+  password  String
+  roleId   Int?
+  role     Role?     @relation(fields: [roleId], references: [id])
+  // ============ PERFIL ============
+  avatar    String?  
+  username  String?  @unique 
+  bio       String?  
+  
+  // ============ AUTENTICAÇÃO ============
+  googleId      String?   @unique
+  emailVerified Boolean   @default(false)
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret String?
+  backupCodes   String[]  
+  
+  // ============ SEGURANÇA ============
+  loginAttempts Int      @default(0)
+  lockUntil     DateTime?
+  
+  // ============ TOKENS ============
+  verificationToken String? @unique
+  verificationTokenExpiry DateTime?
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+  
+  // ============ CONFIGURAÇÕES ============
+  preferences   Json?    @db.JsonB 
+  
+  // ============ TIMESTAMPS ============
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  
+  // ============ RELAÇÕES ============
+  sessions UserSession[]
+  
+  // ============ ÍNDICES ============
+  @@index([email])
+  @@index([cpf])
+  @@index([username])
+  @@index([googleId])
+  @@index([emailVerified])
+  @@index([createdAt])
+  
+  @@map("users")
+}
+
+
+model UserSession {
+  // ============ IDENTIFICAÇÃO ============
+  id        String   @id @default(uuid())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // ============ DADOS DA SESSÃO ============
+  token     String   @db.VarChar(512)
+  ipAddress String?  @db.VarChar(45)  // IPv6 suporta 45 caracteres
+  userAgent String?
+  device    String?  @db.VarChar(100)
+  location  String?  @db.VarChar(100)
+  authMethod String  @default("email") @db.VarChar(20)
+  isActive  Boolean  @default(true)
+  
+  // ============ TIMESTAMPS ============
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  
+  // ============ ÍNDICES ============
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@index([isActive])
+  @@index([authMethod])
+  @@index([createdAt])
+  
+  @@map("user_sessions")
+}
+// ============= admin ============// 
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(50) 
+  description String?
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime @default(now())
+  
+  @@map("roles")
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  resource    String   @db.VarChar(50)  
+  action      String   @db.VarChar(50)  
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime @default(now())
+  
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId Int
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
